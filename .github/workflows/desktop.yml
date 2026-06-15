@@ -1,7 +1,42 @@
-- name: Start ngrok tunnel
+name: Cloud PC
+on: [workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 360
+
+    steps:
+    - name: Enable RDP
       run: |
-        ngrok config add-authtoken ${{ secrets.NGROK_TOKEN }}
-        Start-Process ngrok -ArgumentList "tcp 3389"
-        Start-Sleep -Seconds 30
-        $response = Invoke-WebRequest http://localhost:4040/api/tunnels
-        Write-Host $response.Content
+        Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -value 0
+        Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+        net user runneradmin "Pass@1234" /add
+        net localgroup administrators runneradmin /add
+
+    - name: Download ngrok
+      run: |
+        Invoke-WebRequest -Uri "https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-windows-amd64.zip" -OutFile "ngrok.zip"
+        Expand-Archive -Path "ngrok.zip" -DestinationPath "C:\ngrok"
+
+    - name: Start ngrok
+      run: |
+        C:\ngrok\ngrok.exe config add-authtoken ${{ secrets.NGROK_TOKEN }}
+        Start-Process "C:\ngrok\ngrok.exe" -ArgumentList "tcp 3389" -NoNewWindow
+        for ($i = 1; $i -le 12; $i++) {
+          Start-Sleep -Seconds 5
+          try {
+            $r = Invoke-RestMethod http://127.0.0.1:4040/api/tunnels
+            if ($r.tunnels.Count -gt 0) {
+              Write-Host "==== CONNECT HERE ===="
+              Write-Host $r.tunnels[0].public_url
+              Write-Host "User: runneradmin"
+              Write-Host "Pass: Pass@1234"
+              Write-Host "======================"
+              break
+            }
+          } catch { Write-Host "Waiting $($i*5)s..." }
+        }
+
+    - name: Keep alive
+      run: Start-Sleep -Seconds 18000

@@ -1,28 +1,7 @@
-name: Cloud PC
-on: [workflow_dispatch]
-
-jobs:
-  build:
-    runs-on: windows-latest
-    timeout-minutes: 360
-
-    steps:
-    - name: Enable RDP
-      run: |
-        Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -value 0
-        Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
-        net user runneradmin "Pass@1234"
-
-    - name: Install ngrok
-      run: |
-        choco install ngrok -y
-
-    - name: Start ngrok tunnel
+- name: Start ngrok tunnel
       run: |
         ngrok config add-authtoken ${{ secrets.NGROK_TOKEN }}
         Start-Process ngrok -ArgumentList "tcp 3389"
-        Start-Sleep -Seconds 5
-        Invoke-WebRequest http://localhost:4040/api/tunnels | Select-Object -ExpandProperty Content
-
-    - name: Keep alive
-      run: Start-Sleep -Seconds 18000
+        Start-Sleep -Seconds 30
+        $response = Invoke-WebRequest http://localhost:4040/api/tunnels
+        Write-Host $response.Content
